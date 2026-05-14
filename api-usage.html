@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Note Atlas API 使用说明</title>
+  <style>
+    body { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #0d1117; color: #e6edf3; line-height: 1.8; }
+    .wrap { width: min(980px, calc(100vw - 32px)); margin: 32px auto 64px; }
+    .card { border: 1px solid rgba(255,255,255,.08); background: #161b22; border-radius: 20px; padding: 24px; margin-bottom: 18px; box-shadow: 0 18px 60px rgba(0,0,0,.28); }
+    h1, h2 { margin: 0 0 12px; }
+    p, li { color: #b7c1cc; }
+    code, pre { font-family: inherit; background: #0b0f14; border: 1px solid rgba(255,255,255,.08); border-radius: 14px; }
+    code { padding: 2px 8px; }
+    pre { padding: 16px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+    a { color: #7ee7d8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>LLM Note Atlas API 使用说明</h1>
+      <p>站点首页：<a href="/">/</a>。数据默认存储于 <code>Vercel Edge Config</code>，读取接口可直接公开调用。</p>
+    </div>
+    <div class="card">
+      <h2>1. 读取完整目录</h2>
+      <pre>GET /api/catalog</pre>
+      <p>返回站点信息、标签、分组与完整笔记列表。</p>
+    </div>
+    <div class="card">
+      <h2>2. 查询笔记</h2>
+      <pre>GET /api/notes?q=rl&amp;tag=Evaluation&amp;group=评测&amp;featured=true</pre>
+      <p>支持查询参数：<code>q</code>、<code>tag</code>、<code>group</code>、<code>featured</code>、<code>slug</code>、<code>source</code>。</p>
+    </div>
+    <div class="card">
+      <h2>3. 获取统计信息</h2>
+      <pre>GET /api/stats</pre>
+      <p>返回 note 数量、tag 数量、group 数量、精选数量，以及按分组 / 来源聚合后的统计结果。</p>
+    </div>
+    <div class="card">
+      <h2>4. 健康检查</h2>
+      <pre>GET /api/health</pre>
+      <p>可用来判断当前部署是否读取到了 Edge Config，以及是否已经启用写接口所需的环境变量。</p>
+    </div>
+    <div class="card">
+      <h2>5. 写接口（已开发，默认待启用）</h2>
+      <pre>POST /api/admin/notes
+PATCH /api/admin/notes
+DELETE /api/admin/notes</pre>
+      <p>写接口会把数据持久化回 <code>Vercel Edge Config</code>。当前代码已经完成，但需要环境变量 <code>VERCEL_ACCESS_TOKEN</code> 才能真正写回；同时需要保留 <code>EDGE_CONFIG_ID</code>、<code>VERCEL_TEAM_ID</code>，并建议设置 <code>ADMIN_API_KEY</code> 用于保护管理接口。</p>
+      <pre>curl -X POST https://llm-note.vercel.app/api/admin/notes \
+  -H 'Content-Type: application/json' \
+  -H 'x-admin-key: YOUR_ADMIN_API_KEY' \
+  -d '{
+    "id": "new-note",
+    "title": "A New Note",
+    "url": "https://example.vercel.app",
+    "description": "Short summary",
+    "group": "临时分组",
+    "tags": ["Demo", "API"],
+    "featured": false,
+    "source": "manual-api"
+  }'</pre>
+    </div>
+  </div>
+</body>
+</html>

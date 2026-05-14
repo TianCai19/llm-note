@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM 业务问题笔记（梳理 + 纠错 + Evidence）</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121933;
+      --panel-2: #182243;
+      --text: #e9eefc;
+      --muted: #aab5d6;
+      --accent: #7cc4ff;
+      --accent-2: #8df0c8;
+      --warn: #ffd479;
+      --danger: #ff9b9b;
+      --border: rgba(255,255,255,.12);
+      --shadow: 0 12px 40px rgba(0,0,0,.28);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(124,196,255,.15), transparent 28%),
+        radial-gradient(circle at top right, rgba(141,240,200,.12), transparent 24%),
+        linear-gradient(180deg, #0a1020 0%, #0b1020 100%);
+      color: var(--text);
+      line-height: 1.72;
+    }
+
+    a { color: var(--accent); }
+    .page {
+      width: min(1280px, calc(100vw - 32px));
+      margin: 24px auto 56px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .main, .side {
+      display: grid;
+      gap: 18px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .hero {
+      padding: 28px 28px 24px;
+      background:
+        linear-gradient(135deg, rgba(124,196,255,.14), rgba(141,240,200,.08)),
+        linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 4vw, 42px);
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 999px;
+      font-size: 13px;
+      color: #eef5ff;
+      background: rgba(255,255,255,.05);
+    }
+
+    .section {
+      padding: 22px 24px 24px;
+    }
+
+    .section h2 {
+      margin: 0 0 12px;
+      font-size: 24px;
+    }
+
+    .section h3 {
+      margin: 18px 0 8px;
+      font-size: 18px;
+    }
+
+    .section p, .section li {
+      color: #e5ebfb;
+      font-size: 15px;
+    }
+
+    .section ul, .section ol {
+      padding-left: 20px;
+      margin: 8px 0 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .mini-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      background: rgba(255,255,255,.03);
+    }
+
+    .mini-card h4 {
+      margin: 0 0 6px;
+      font-size: 16px;
+    }
+
+    .callout {
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.04);
+      margin-top: 12px;
+    }
+
+    .callout.warn {
+      border-color: rgba(255,212,121,.28);
+      background: rgba(255,212,121,.08);
+    }
+
+    .callout.good {
+      border-color: rgba(141,240,200,.25);
+      background: rgba(141,240,200,.08);
+    }
+
+    .quote {
+      padding: 14px 16px;
+      border-left: 4px solid var(--accent);
+      background: rgba(124,196,255,.08);
+      border-radius: 12px;
+      color: #f3f7ff;
+      margin-top: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 14px;
+      overflow: hidden;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+
+    th, td {
+      padding: 12px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      vertical-align: top;
+    }
+
+    th {
+      background: rgba(255,255,255,.06);
+      color: #f6f9ff;
+      font-weight: 650;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .comment-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button, .button-like {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,.14);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+
+    button:hover, .button-like:hover {
+      transform: translateY(-1px);
+      border-color: rgba(124,196,255,.4);
+    }
+
+    .button-primary {
+      border-color: rgba(124,196,255,.4);
+      background: linear-gradient(180deg, rgba(124,196,255,.18), rgba(124,196,255,.08));
+    }
+
+    .button-danger {
+      border-color: rgba(255,155,155,.35);
+      background: linear-gradient(180deg, rgba(255,155,155,.16), rgba(255,155,155,.06));
+    }
+
+    .toolbar {
+      padding: 18px;
+    }
+
+    .toolbar h3, .side h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .toolbar p, .side p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .comment-list {
+      padding: 0 18px 18px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .comment-item {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      background: rgba(255,255,255,.03);
+    }
+
+    .comment-item strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+
+    .comment-item small {
+      display: block;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .comment-item p {
+      margin: 0 0 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .comment-box {
+      display: none;
+      margin-top: 14px;
+      border: 1px solid rgba(124,196,255,.25);
+      border-radius: 14px;
+      padding: 14px;
+      background: rgba(124,196,255,.06);
+    }
+
+    .comment-box.active { display: block; }
+
+    textarea {
+      width: 100%;
+      min-height: 112px;
+      resize: vertical;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(5,10,20,.45);
+      color: var(--text);
+      font: inherit;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 8px;
+    }
+
+    .toc {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .toc a {
+      display: block;
+      padding: 10px 12px;
+      text-decoration: none;
+      border-radius: 10px;
+      background: rgba(255,255,255,.03);
+      border: 1px solid transparent;
+    }
+
+    .toc a:hover {
+      border-color: rgba(124,196,255,.35);
+    }
+
+    .footnote-list li {
+      margin-bottom: 10px;
+    }
+
+    .muted { color: var(--muted); }
+
+    .kpi {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .kpi .mini-card strong {
+      display: block;
+      font-size: 24px;
+      margin-bottom: 6px;
+    }
+
+    code.inline {
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.1);
+      padding: 2px 6px;
+      border-radius: 8px;
+      font-size: .94em;
+    }
+
+    .footer {
+      padding: 18px 24px 24px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 1080px) {
+      .page { grid-template-columns: 1fr; }
+      .side { order: -1; }
+    }
+
+    @media (max-width: 720px) {
+      .grid, .kpi { grid-template-columns: 1fr; }
+      .hero, .section { padding-left: 18px; padding-right: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <main class="main">
+      <section class="card hero">
+        <h1>LLM 解决业务问题：Prompt、Evidence、Grounding 与评测</h1>
+        <p class="subtitle">基于原始笔记做的结构化重写：补充了论文 evidence、纠正了若干不够准确的说法，并整理成适合继续迭代的 HTML 笔记。</p>
+        <div class="badges">
+          <span class="badge">主题：Prompt Engineering → 业务化落地</span>
+          <span class="badge">重点：减少幻觉 / 提升可解释性 / 评测可复盘</span>
+          <span class="badge">新增：评论、导出评论、继续让 AI 改稿</span>
+        </div>
+        <div class="kpi">
+          <div class="mini-card">
+            <strong>8+</strong>
+            <div>核心论文/资料来源</div>
+          </div>
+          <div class="mini-card">
+            <strong>6</strong>
+            <div>关键概念梳理</div>
+          </div>
+          <div class="mini-card">
+            <strong>1</strong>
+            <div>内置评论工作流</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card section" id="summary" data-section-title="一、这篇笔记的核心结论">
+        <h2>一、这篇笔记的核心结论</h2>
+        <ol>
+          <li><strong>传统 Prompt Engineering 仍然有效</strong>：CoT、few-shot、role prompt、结构化输出（如 JSON）依旧是强基线。</li>
+          <li><strong>但真正决定业务效果的，通常不是单个 prompt 技巧，而是“证据链”是否完整</strong>：任务定义、规则、外部知识、评测 rubric、置信度和回溯能力，要一起设计。</li>
+          <li><strong>thinking / reasoning 确实常常有帮助</strong>，但它不是免费午餐：会增加 latency，也不保证对所有任务都提升。</li>
+          <li><strong>降低幻觉不只是“让模型多想一步”</strong>，更关键的是 grounding：把答案锚定到文档、图像、规则、检索结果或已知 evidence 上。</li>
+          <li><strong>复杂业务任务建议从“端到端直接回答”改为“caption / evidence / rubric / answer”流水线</strong>，这比单一 prompt 更可控、更容易定位错误。</li>
+          <li><strong>logprob 可以作为信号，但不能直接当作可靠概率</strong>；如果要用于业务阈值判断，最好做 calibration。</li>
+        </ol>
+        <div class="comment-actions">
+          <button class="button-primary" onclick="toggleCommentBox('summary')">评论本节</button>
+        </div>
+        <div class="comment-box" id="comment-box-summary">
+          <textarea id="comment-text-summary" placeholder="例如：这段我想更偏业务案例；或者希望补充一个视频审核场景。"></textarea>
+          <div class="comment-actions">
+            <button class="button-primary" onclick="saveComment('summary')">保存评论</button>
+            <button onclick="toggleCommentBox('summary')">取消</button>
+          </div>
+          <div class="hint">评论会保存在当前浏览器的 localStorage 里，不会自动上传。</div>
+        </div>
+      </section>
+
+      <section class="card section" id="corrections" data-section-title="二、对原始笔记的纠错与更准确表述">
+        <h2>二、对原始笔记的纠错与更准确表述</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>原笔记说法</th>
+              <th>更准确的说法</th>
+              <th>为什么要纠正</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>“实现 CoT 通常只需要加一句 step by step。”</td>
+              <td>更准确地说，<strong>“Let's think step by step” 属于 zero-shot CoT</strong>；而最初的 CoT 论文更强调 <strong>few-shot 示例中显式给出中间推理步骤</strong>。</td>
+              <td>否则容易把 <strong>CoT</strong> 和 <strong>Zero-shot-CoT</strong> 混成一个概念。两者都重要，但不是同一件事。<sup>[1][2]</sup></td>
+            </tr>
+            <tr>
+              <td>“thinking 在 answer 前会对结果有所提升，减少幻觉。”</td>
+              <td>这在许多复杂推理任务上成立，但<strong>不是普适规律</strong>。是否提升取决于任务类型、模型规模、解码策略和成本约束。</td>
+              <td>CoT/self-consistency 在数学、常识推理上证据较强，但对简单分类任务未必总是收益最大。<sup>[1][3]</sup></td>
+            </tr>
+            <tr>
+              <td>“幻觉本质上也是推理能力的一种表现。”</td>
+              <td>更准确地说，<strong>幻觉与推理有关，但不等于推理问题</strong>。它还涉及知识缺失、检索缺失、训练分布偏差、不确定性表达不足、对齐目标等。</td>
+              <td>如果把幻觉完全归因于推理，容易忽略 <strong>grounding / calibration / retrieval</strong> 这些更直接的治理手段。<sup>[4][5]</sup></td>
+            </tr>
+            <tr>
+              <td>“Caption 就是先转成文字，再根据文字解决问题。”</td>
+              <td>这是一个<strong>常见但偏窄</strong>的理解。caption 是把视觉内容转成文字描述；但更广义的 grounding 不只 caption，还包括区域、时间片段、检索到的图像/帧、结构化视觉证据等。</td>
+              <td>在复杂视频/动作任务中，仅靠 caption 往往不够，需要更细粒度 evidence。<sup>[6][7]</sup></td>
+            </tr>
+            <tr>
+              <td>“Rubric 应该就是一条一条的规则。”</td>
+              <td><strong>Rubric 更接近结构化评分标准/评价维度</strong>，不只是规则本身。它强调把“好不好”拆成多个可判别维度。</td>
+              <td>规则偏“应该怎样”，rubric 偏“按哪些维度评分”。两者相关，但用途不同。<sup>[8]</sup></td>
+            </tr>
+            <tr>
+              <td>“logprob 可以用来计算输出结果。”</td>
+              <td>更准确地说，<strong>logprob 可作为置信度信号之一</strong>，比如看 top-1 与 top-2 margin、看 yes/no 的相对概率；但<strong>原始 logprob 往往未校准</strong>，不能直接当业务概率。</td>
+              <td>若要据此设阈值，需要 calibration / selective prediction 等后处理。<sup>[5]</sup></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="callout warn">
+          <strong>一个重要补充：</strong>你原始笔记的大方向其实是对的：已经从“prompt 花招”自然过渡到“证据链设计”。这一步很重要，而且是很多业务团队真正做出效果差异的地方。
+        </div>
+        <div class="comment-actions">
+          <button class="button-primary" onclick="toggleCommentBox('corrections')">评论本节</button>
+        </div>
+        <div class="comment-box" id="comment-box-corrections">
+          <textarea id="comment-text-corrections" placeholder="例如：这里我不想写成“纠错”，希望更温和一点；或者补充我自己的业务经验。"></textarea>
+          <div class="comment-actions">
+            <button class="button-primary" onclick="saveComment('corrections')">保存评论</button>
+            <button onclick="toggleCommentBox('corrections')">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card section" id="concepts" data-section-title="三、关键概念：怎么彼此衔接">
+        <h2>三、关键概念：怎么彼此衔接</h2>
+        <div class="grid">
+          <div class="mini-card">
+            <h4>1. Caption</h4>
+            <p>把视觉输入转成可操作文字描述。它常常是视觉任务进入 LLM 的第一层“语义压缩”，但不是终点。</p>
+          </div>
+          <div class="mini-card">
+            <h4>2. Evidence</h4>
+            <p>支撑结论的证据。可以是文本片段、规则条款、检索文档、图像区域、视频帧、ASR 片段、表格字段等。</p>
+          </div>
+          <div class="mini-card">
+            <h4>3. Grounding</h4>
+            <p>让推理和答案锚定到外部证据，而不是只靠模型参数记忆“想出来”。RAG 是一种 grounding；多模态证据对齐也是 grounding。</p>
+          </div>
+          <div class="mini-card">
+            <h4>4. Rubric</h4>
+            <p>结构化评测维度。把“好/不好”拆成多项判断，例如：事实性、完整性、引用质量、自然度、风险等级。</p>
+          </div>
+          <div class="mini-card">
+            <h4>5. Policy / Rule</h4>
+            <p>业务标准或治理原则。比如审核规则、客服规范、风控策略、法律合规要求。它更像“依据”，不是最终打分本身。</p>
+          </div>
+          <div class="mini-card">
+            <h4>6. Answer</h4>
+            <p>最终输出。理想状态是：Answer 必须能被 rubric 解释、被 evidence 支撑、被 policy 约束。</p>
+          </div>
+        </div>
+        <div class="quote">
+          一个更实用的业务化链路是：<br />
+          <strong>输入 →（可选）caption / parsing → evidence 检索与筛选 → rule/policy grounding → rubric 逐项判定 → answer + confidence + evidence span</strong>
+        </div>
+        <div class="comment-actions">
+          <button class="button-primary" onclick="toggleCommentBox('concepts')">评论本节</button>
+        </div>
+        <div class="comment-box" id="comment-box-concepts">
+          <textarea id="comment-text-concepts" placeholder="例如：我想在这里加一张流程图；或者想更突出视频理解场景。"></textarea>
+          <div class="comment-actions">
+            <button class="button-primary" onclick="saveComment('concepts')">保存评论</button>
+            <button onclick="toggleCommentBox('concepts')">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card section" id="evidence" data-section-title="四、论文与 evidence 对照表">
+        <h2>四、论文与 evidence 对照表</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>观点</th>
+              <th>对应 evidence</th>
+              <th>含义</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>显式推理过程能提升复杂推理表现</td>
+              <td><strong>Chain-of-Thought Prompting</strong>：带中间推理步骤的 few-shot 示例在算术、常识、符号推理上显著提升表现。<sup>[1]</sup></td>
+              <td>说明 prompt 不只是改语气，而是会改变模型完成复杂任务的能力上限。</td>
+            </tr>
+            <tr>
+              <td>一句 “Let's think step by step” 也可能显著提升零样本推理</td>
+              <td><strong>Zero-Shot-CoT</strong>：MultiArith 从 17.7% 到 78.7%，GSM8K 从 10.4% 到 40.7%。<sup>[2]</sup></td>
+              <td>说明在业务中做 prompt baseline 时，先测简单 reasoning trigger 很划算。</td>
+            </tr>
+            <tr>
+              <td>推理效果还依赖解码策略</td>
+              <td><strong>Self-Consistency</strong>：多条 reasoning path 采样后按答案一致性投票，GSM8K 提升 17.9%。<sup>[3]</sup></td>
+              <td>业务里不应只比较 prompt，也要比较 decoding / aggregation。</td>
+            </tr>
+            <tr>
+              <td>Prompt 可被自动优化，而不只是人工拍脑袋写</td>
+              <td><strong>AutoPrompt</strong> 和 <strong>APO / ProTeGi</strong> 均表明：自动搜索、文本梯度、beam search 可系统改进 prompt。<sup>[9][10]</sup></td>
+              <td>适合把 prompt engineering 升级成数据驱动迭代流程。</td>
+            </tr>
+            <tr>
+              <td>降低幻觉，关键是 grounding 到外部证据</td>
+              <td><strong>RAG</strong>：检索外部文档作为非参数化记忆，在知识密集型任务上优于纯参数模型，并使生成更具体、更符合事实。<sup>[4]</sup></td>
+              <td>说明“多想一步”不如“多一份证据”。</td>
+            </tr>
+            <tr>
+              <td>视觉任务中的 thinking 应由多模态 evidence 支撑</td>
+              <td><strong>Multimodal-CoT</strong>：先基于图像+文本形成 rationale，再做答案推断，可减轻幻觉并提升表现。<sup>[7]</sup></td>
+              <td>复杂视频任务不能只靠最终分类头，得让中间推理吃到视觉证据。</td>
+            </tr>
+            <tr>
+              <td>Caption 不是 grounding 的全部</td>
+              <td><strong>Grounding Language Models to Images</strong>：图像不只是被描述成文字，还能进入交错式图文理解和检索。<sup>[6]</sup></td>
+              <td>视觉证据可以比 caption 更细粒度、更可操作。</td>
+            </tr>
+            <tr>
+              <td>复杂输出的评测需要 rubric，而不是一个总分</td>
+              <td><strong>LLM-Rubric</strong>：把评测拆成 9 个 rubric 维度后，再做校准，可更贴近人类评审。<sup>[8]</sup></td>
+              <td>适合客服、审核、摘要、内容质量等“多维标准”任务。</td>
+            </tr>
+            <tr>
+              <td>logprob / verbalized confidence 不能直接当真概率</td>
+              <td><strong>Confidence Estimation & Calibration Survey</strong>：LLM 高性能并不等于高可靠性，部署前应考虑置信度估计与校准。<sup>[5]</sup></td>
+              <td>业务阈值要靠 calibration，不宜直接拿 raw logprob 上线。</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="comment-actions">
+          <button class="button-primary" onclick="toggleCommentBox('evidence')">评论本节</button>
+        </div>
+        <div class="comment-box" id="comment-box-evidence">
+          <textarea id="comment-text-evidence" placeholder="例如：请帮我把这部分改成更像论文综述，或者增加中文解释。"></textarea>
+          <div class="comment-actions">
+            <button class="button-primary" onclick="saveComment('evidence')">保存评论</button>
+            <button onclick="toggleCommentBox('evidence')">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card section" id="practice" data-section-title="五、如果要做成业务方法论，建议这样落地">
+        <h2>五、如果要做成业务方法论，建议这样落地</h2>
+        <h3>推荐框架：从“Prompt 技巧”升级为“任务系统设计”</h3>
+        <ol>
+          <li><strong>先拆任务</strong>：这是分类、抽取、排序、风险判断、解释生成，还是多阶段决策？</li>
+          <li><strong>定义 evidence</strong>：答案允许依赖哪些信息？文档、规则、历史对话、图像帧、ASR、知识库？</li>
+          <li><strong>定义 rubric</strong>：用哪些维度评估“输出好坏”？准确性、召回、误杀、完整度、一致性、引用质量？</li>
+          <li><strong>定义 policy</strong>：哪些约束是 hard rule，哪些是 soft preference？</li>
+          <li><strong>决定 reasoning 形式</strong>：是显式 CoT、隐式思考、self-consistency、两阶段（reason → answer）还是工具调用？</li>
+          <li><strong>做 calibration</strong>：把 raw score / logprob / verbalized confidence 映射成更可信的业务置信度。</li>
+          <li><strong>保留回溯链</strong>：最终输出里最好保留 evidence span、判定依据、失败样本标签。</li>
+        </ol>
+
+        <div class="callout good">
+          <strong>一句话总结：</strong>真正成熟的业务方案不是 “写一个更聪明的 prompt”，而是 “设计一个可验证、可定位、可校准、可迭代的推理系统”。
+        </div>
+
+        <h3>适合你这篇笔记的一个升级版观点</h3>
+        <div class="quote">
+          Prompt Engineering 的上半场，是想办法让模型“答对”；<br />
+          下半场，是让模型的答案<strong>有证据、能解释、能评测、能迭代</strong>。
+        </div>
+        <div class="comment-actions">
+          <button class="button-primary" onclick="toggleCommentBox('practice')">评论本节</button>
+        </div>
+        <div class="comment-box" id="comment-box-practice">
+          <textarea id="comment-text-practice" placeholder="例如：我想把这里改成‘面向审核业务的方法论’，少一些通用表述。"></textarea>
+          <div class="comment-actions">
+            <button class="button-primary" onclick="saveComment('practice')">保存评论</button>
+            <button onclick="toggleCommentBox('practice')">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card section" id="papers" data-section-title="六、建议重点阅读的论文">
+        <h2>六、建议重点阅读的论文</h2>
+        <ol class="footnote-list">
+          <li><strong>Wei et al., 2022</strong> — Chain-of-Thought Prompting Elicits Reasoning in Large Language Models</li>
+          <li><strong>Kojima et al., 2022</strong> — Large Language Models are Zero-Shot Reasoners</li>
+          <li><strong>Wang et al., 2022/2023</strong> — Self-Consistency Improves Chain of Thought Reasoning in Language Models</li>
+          <li><strong>Lewis et al., 2020</strong> — Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</li>
+          <li><strong>Xiong et al., 2024</strong> — A Survey of Confidence Estimation and Calibration in Large Language Models</li>
+          <li><strong>Koh et al., 2023</strong> — Grounding Language Models to Images for Multimodal Inputs and Outputs</li>
+          <li><strong>Zhang et al., 2024</strong> — Multimodal Chain-of-Thought Reasoning in Language Models</li>
+          <li><strong>Hashemi et al., 2024</strong> — LLM-Rubric: A Multidimensional, Calibrated Approach to Automated Evaluation of Natural Language Texts</li>
+          <li><strong>Shin et al., 2020</strong> — AutoPrompt: Eliciting Knowledge from Language Models with Automatically Generated Prompts</li>
+          <li><strong>Pryzant et al., 2023</strong> — Automatic Prompt Optimization with “Gradient Descent” and Beam Search</li>
+        </ol>
+        <div class="comment-actions">
+          <button class="button-primary" onclick="toggleCommentBox('papers')">评论本节</button>
+        </div>
+        <div class="comment-box" id="comment-box-papers">
+          <textarea id="comment-text-papers" placeholder="例如：我想补充中文论文 / 博客 / 公开视频讲解。"></textarea>
+          <div class="comment-actions">
+            <button class="button-primary" onclick="saveComment('papers')">保存评论</button>
+            <button onclick="toggleCommentBox('papers')">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card section" id="sources" data-section-title="七、原始来源链接">
+        <h2>七、原始来源链接</h2>
+        <ol class="footnote-list">
+          <li>[1] <a href="https://arxiv.org/abs/2201.11903" target="_blank" rel="noreferrer">Chain-of-Thought Prompting Elicits Reasoning in Large Language Models</a></li>
+          <li>[2] <a href="https://arxiv.org/abs/2205.11916" target="_blank" rel="noreferrer">Large Language Models are Zero-Shot Reasoners</a></li>
+          <li>[3] <a href="https://arxiv.org/abs/2203.11171" target="_blank" rel="noreferrer">Self-Consistency Improves Chain of Thought Reasoning in Language Models</a></li>
+          <li>[4] <a href="https://nlp.cs.ucl.ac.uk/publications/2020-05-retrieval-augmented-generation-for-knowledge-intensive-nlp-tasks/" target="_blank" rel="noreferrer">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</a></li>
+          <li>[5] <a href="https://aclanthology.org/2024.naacl-long.366/" target="_blank" rel="noreferrer">A Survey of Confidence Estimation and Calibration in Large Language Models</a></li>
+          <li>[6] <a href="https://proceedings.mlr.press/v202/koh23a.html" target="_blank" rel="noreferrer">Grounding Language Models to Images for Multimodal Inputs and Outputs</a></li>
+          <li>[7] <a href="https://openreview.net/forum?id=gDlsMWost9" target="_blank" rel="noreferrer">Multimodal Chain-of-Thought Reasoning in Language Models</a></li>
+          <li>[8] <a href="https://aclanthology.org/2024.acl-long.745/" target="_blank" rel="noreferrer">LLM-Rubric: A Multidimensional, Calibrated Approach to Automated Evaluation of Natural Language Texts</a></li>
+          <li>[9] <a href="https://arxiv.org/abs/2010.15980" target="_blank" rel="noreferrer">AutoPrompt: Eliciting Knowledge from Language Models with Automatically Generated Prompts</a></li>
+          <li>[10] <a href="https://arxiv.org/abs/2305.03495" target="_blank" rel="noreferrer">Automatic Prompt Optimization with “Gradient Descent” and Beam Search</a></li>
+          <li>[11] <a href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noreferrer">Constitutional AI: Harmlessness from AI Feedback</a></li>
+        </ol>
+        <div class="callout">
+          <strong>关于 policy：</strong>如果你后续想把这篇笔记再扩成“策略 / 宪法式约束 / 安全对齐”的方向，可以把 Constitutional AI 一并纳入，讨论“规则如何变成模型内化或外显约束”。
+        </div>
+        <div class="comment-actions">
+          <button class="button-primary" onclick="toggleCommentBox('sources')">评论本节</button>
+        </div>
+        <div class="comment-box" id="comment-box-sources">
+          <textarea id="comment-text-sources" placeholder="例如：给我增加每篇论文的一句话摘要，或者改成更像 bibliography。"></textarea>
+          <div class="comment-actions">
+            <button class="button-primary" onclick="saveComment('sources')">保存评论</button>
+            <button onclick="toggleCommentBox('sources')">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card footer">
+        说明：本页评论功能为纯前端本地实现，评论默认保存在当前浏览器的 <code class="inline">localStorage</code> 中；你可以导出评论 JSON，再把它贴给我或把文件路径发给我，我就能继续基于这些评论修改 HTML 内容。
+      </section>
+    </main>
+
+    <aside class="side">
+      <section class="card toolbar">
+        <h3>导航</h3>
+        <p>可以快速跳到对应章节继续阅读或评论。</p>
+        <div class="toc">
+          <a href="#summary">一、核心结论</a>
+          <a href="#corrections">二、纠错与更准确表述</a>
+          <a href="#concepts">三、关键概念</a>
+          <a href="#evidence">四、论文与 evidence</a>
+          <a href="#practice">五、业务落地方法论</a>
+          <a href="#papers">六、重点阅读论文</a>
+          <a href="#sources">七、来源链接</a>
+        </div>
+      </section>
+
+      <section class="card toolbar">
+        <h3>评论工作流</h3>
+        <p>你可以在每一节底部点击“评论本节”，保存本地评论，然后导出给我继续修改。</p>
+        <div class="comment-actions" style="margin-top:14px;">
+          <button class="button-primary" onclick="exportCommentsJson()">导出评论 JSON</button>
+          <button onclick="copyCommentsAsPrompt()">复制为 AI 修改指令</button>
+          <label class="button-like" for="import-comments">导入评论 JSON</label>
+          <input id="import-comments" type="file" accept="application/json" style="display:none" onchange="importComments(event)" />
+          <button class="button-danger" onclick="clearComments()">清空全部评论</button>
+        </div>
+        <div class="hint">推荐流程：在 HTML 里评论 → 导出 JSON / 复制修改指令 → 发给我 → 我继续改这份 HTML。</div>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <h3>已保存评论</h3>
+          <p id="comment-count">当前 0 条</p>
+        </div>
+        <div class="comment-list" id="comment-list"></div>
+      </section>
+    </aside>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'llm-note-comments-v1';
+
+    function loadComments() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function persistComments(comments) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(comments));
+      renderComments();
+    }
+
+    function toggleCommentBox(sectionId) {
+      const el = document.getElementById(`comment-box-${sectionId}`);
+      if (!el) return;
+      el.classList.toggle('active');
+    }
+
+    function getSectionTitle(sectionId) {
+      const node = document.getElementById(sectionId);
+      return node?.dataset?.sectionTitle || sectionId;
+    }
+
+    function saveComment(sectionId) {
+      const textarea = document.getElementById(`comment-text-${sectionId}`);
+      const text = textarea?.value?.trim();
+      if (!text) {
+        alert('请先输入评论内容。');
+        return;
+      }
+      const comments = loadComments();
+      comments.unshift({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        sectionId,
+        sectionTitle: getSectionTitle(sectionId),
+        text,
+        createdAt: new Date().toLocaleString('zh-CN')
+      });
+      textarea.value = '';
+      persistComments(comments);
+      document.getElementById(`comment-box-${sectionId}`)?.classList.remove('active');
+    }
+
+    function deleteComment(id) {
+      const comments = loadComments().filter(item => item.id !== id);
+      persistComments(comments);
+    }
+
+    function renderComments() {
+      const comments = loadComments();
+      const list = document.getElementById('comment-list');
+      const count = document.getElementById('comment-count');
+      count.textContent = `当前 ${comments.length} 条`;
+      if (!comments.length) {
+        list.innerHTML = '<div class="comment-item"><p class="muted">还没有评论。你可以在任意章节底部添加。</p></div>';
+        return;
+      }
+      list.innerHTML = comments.map(item => `
+        <div class="comment-item">
+          <strong>${escapeHtml(item.sectionTitle)}</strong>
+          <small>${escapeHtml(item.createdAt)}</small>
+          <p>${escapeHtml(item.text)}</p>
+          <div class="comment-actions">
+            <button onclick="jumpToSection('${item.sectionId}')">定位章节</button>
+            <button class="button-danger" onclick="deleteComment('${item.id}')">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function jumpToSection(sectionId) {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function exportCommentsJson() {
+      const comments = loadComments();
+      const blob = new Blob([JSON.stringify(comments, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'llm-note-comments.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function copyCommentsAsPrompt() {
+      const comments = loadComments();
+      if (!comments.length) {
+        alert('还没有评论可复制。');
+        return;
+      }
+      const grouped = comments.map((item, index) => {
+        return `${index + 1}. 章节：${item.sectionTitle}\n   评论：${item.text}`;
+      }).join('\n\n');
+
+      const prompt = `请基于 /Users/bytedance/Downloads/llm-note/prompt.html 继续修改，以下是我在 HTML 上写的评论：\n\n${grouped}\n\n要求：逐条吸收评论并更新 HTML 内容。`;
+
+      try {
+        await navigator.clipboard.writeText(prompt);
+        alert('已复制为可直接发给 AI 的修改指令。');
+      } catch (e) {
+        alert('复制失败，请手动从浏览器控制台或导出 JSON。');
+      }
+    }
+
+    function importComments(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result || '[]'));
+          if (!Array.isArray(data)) throw new Error('invalid');
+          persistComments(data);
+          alert('评论已导入。');
+        } catch (e) {
+          alert('导入失败：不是合法的评论 JSON。');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      event.target.value = '';
+    }
+
+    function clearComments() {
+      if (!confirm('确定清空当前浏览器里保存的全部评论吗？')) return;
+      persistComments([]);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    renderComments();
+  </script>
+</body>
+</html>

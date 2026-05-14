@@ -1,0 +1,9 @@
+{
+  "name": "llm-note",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LLM note navigator with Vercel Edge Config-backed APIs",
+  "dependencies": {
+    "@vercel/edge-config": "^1.4.0"
+  }
+}

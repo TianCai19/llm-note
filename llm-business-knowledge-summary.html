@@ -1,0 +1,1182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>用 LLM 解决业务问题：结构化知识总结</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6fb;
+      --ink: #172033;
+      --muted: #657086;
+      --soft: #eef2ff;
+      --card: rgba(255, 255, 255, 0.82);
+      --card-solid: #ffffff;
+      --line: rgba(33, 43, 74, 0.12);
+      --blue: #3366ff;
+      --cyan: #11a6c9;
+      --green: #18a676;
+      --orange: #f59e0b;
+      --purple: #7657ff;
+      --red: #e45656;
+      --shadow: 0 24px 70px rgba(36, 48, 92, 0.14);
+      --shadow-soft: 0 12px 36px rgba(36, 48, 92, 0.10);
+      --radius-xl: 30px;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --max: 1180px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.72;
+      background:
+        radial-gradient(circle at 8% -4%, rgba(51,102,255,.16), transparent 28rem),
+        radial-gradient(circle at 92% 6%, rgba(17,166,201,.15), transparent 24rem),
+        radial-gradient(circle at 50% 110%, rgba(118,87,255,.12), transparent 28rem),
+        var(--bg);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(23,32,51,.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(23,32,51,.035) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,.52), transparent 70%);
+      z-index: -1;
+    }
+
+    a { color: inherit; }
+
+    .shell {
+      width: min(var(--max), calc(100vw - 40px));
+      margin: 0 auto;
+    }
+
+    .hero {
+      position: relative;
+      padding: 56px 0 28px;
+    }
+
+    .hero-card {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.82);
+      border-radius: var(--radius-xl);
+      padding: clamp(28px, 5vw, 56px);
+      background:
+        linear-gradient(135deg, rgba(255,255,255,.94), rgba(255,255,255,.70)),
+        linear-gradient(120deg, rgba(51,102,255,.16), rgba(17,166,201,.08), rgba(118,87,255,.14));
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .hero-card::after {
+      content: "";
+      position: absolute;
+      right: -90px;
+      top: -90px;
+      width: 260px;
+      height: 260px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(51,102,255,.20), transparent 70%);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border: 1px solid rgba(51,102,255,.16);
+      border-radius: 999px;
+      color: #2544ba;
+      background: rgba(51,102,255,.08);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: .02em;
+    }
+
+    .hero h1 {
+      max-width: 900px;
+      margin: 18px 0 16px;
+      font-size: clamp(34px, 6vw, 68px);
+      line-height: 1.04;
+      letter-spacing: -0.055em;
+    }
+
+    .hero .lead {
+      max-width: 820px;
+      margin: 0;
+      color: var(--muted);
+      font-size: clamp(17px, 2vw, 21px);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+
+    .metric {
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: rgba(255,255,255,.72);
+      box-shadow: 0 8px 24px rgba(36,48,92,.07);
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 26px;
+      letter-spacing: -0.04em;
+    }
+
+    .metric span {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 278px minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+      padding: 16px 0 64px;
+    }
+
+    .toc-wrap {
+      position: sticky;
+      top: 18px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .toc, .note-card {
+      border: 1px solid rgba(255,255,255,.72);
+      border-radius: var(--radius-lg);
+      background: rgba(255,255,255,.72);
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(16px);
+    }
+
+    .toc {
+      padding: 14px;
+    }
+
+    .toc h2, .note-card h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      letter-spacing: .02em;
+    }
+
+    .toc a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 13px;
+      color: #33405c;
+      text-decoration: none;
+      font-size: 14px;
+      transition: .18s ease;
+    }
+
+    .toc a:hover {
+      color: var(--blue);
+      background: rgba(51,102,255,.08);
+      transform: translateX(2px);
+    }
+
+    .toc .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--blue);
+      box-shadow: 0 0 0 4px rgba(51,102,255,.10);
+      flex: 0 0 auto;
+    }
+
+    .note-card {
+      padding: 18px;
+    }
+
+    .note-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .content {
+      display: grid;
+      gap: 22px;
+    }
+
+    section.card {
+      position: relative;
+      border: 1px solid rgba(255,255,255,.82);
+      border-radius: var(--radius-xl);
+      padding: clamp(24px, 4vw, 38px);
+      background: var(--card);
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(18px);
+      overflow: hidden;
+    }
+
+    section.card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 4px;
+      background: linear-gradient(90deg, var(--blue), var(--cyan), var(--green));
+      opacity: .85;
+    }
+
+    .section-head {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 14px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+
+    .num {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 15px;
+      color: white;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      box-shadow: 0 12px 28px rgba(51,102,255,.22);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(24px, 3vw, 34px);
+      line-height: 1.18;
+      letter-spacing: -0.035em;
+    }
+
+    h3 {
+      margin: 26px 0 10px;
+      font-size: 19px;
+      letter-spacing: -0.02em;
+    }
+
+    p { margin: 10px 0; }
+
+    .muted { color: var(--muted); }
+
+    .quote {
+      margin: 18px 0;
+      padding: 20px 22px;
+      border-radius: 22px;
+      color: #24335a;
+      background:
+        linear-gradient(135deg, rgba(51,102,255,.11), rgba(17,166,201,.08)),
+        #ffffff;
+      border: 1px solid rgba(51,102,255,.16);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.55);
+      font-size: 18px;
+      font-weight: 680;
+    }
+
+    .check-list, .plain-list {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .check-list li, .plain-list li {
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255,255,255,.62);
+    }
+
+    .check-list li::before {
+      content: "✓";
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      color: white;
+      border-radius: 999px;
+      background: var(--green);
+      font-weight: 900;
+      font-size: 13px;
+    }
+
+    .plain-list li::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      margin-top: 8px;
+      border-radius: 999px;
+      background: var(--blue);
+      box-shadow: 0 0 0 5px rgba(51,102,255,.09);
+    }
+
+    .method-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .method {
+      position: relative;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255,255,255,.68);
+      overflow: hidden;
+    }
+
+    .method::after {
+      content: "";
+      position: absolute;
+      right: -44px;
+      bottom: -44px;
+      width: 120px;
+      height: 120px;
+      border-radius: 999px;
+      background: rgba(51,102,255,.08);
+    }
+
+    .method h3 {
+      margin: 0 0 8px;
+      font-size: 19px;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      color: #31405e;
+      background: rgba(51,102,255,.08);
+      border: 1px solid rgba(51,102,255,.10);
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .compare {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .compare-card {
+      padding: 18px;
+      border-radius: 22px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.68);
+    }
+
+    .compare-card h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .concept-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .concept {
+      min-height: 220px;
+      padding: 20px;
+      border-radius: 24px;
+      color: #fff;
+      background: linear-gradient(135deg, #3366ff, #7657ff);
+      box-shadow: 0 18px 36px rgba(51,102,255,.18);
+    }
+
+    .concept:nth-child(2) { background: linear-gradient(135deg, #11a6c9, #3366ff); }
+    .concept:nth-child(3) { background: linear-gradient(135deg, #18a676, #11a6c9); }
+    .concept:nth-child(4) { background: linear-gradient(135deg, #7657ff, #b65cff); }
+    .concept:nth-child(5) { background: linear-gradient(135deg, #f59e0b, #ef6b3a); }
+    .concept:nth-child(6) { background: linear-gradient(135deg, #172033, #3d4a66); }
+
+    .concept .icon {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 15px;
+      background: rgba(255,255,255,.18);
+      font-size: 22px;
+    }
+
+    .concept h3 {
+      margin: 18px 0 8px;
+      color: #fff;
+    }
+
+    .concept p {
+      color: rgba(255,255,255,.86);
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .flow {
+      display: grid;
+      gap: 12px;
+      margin-top: 20px;
+      counter-reset: flow;
+    }
+
+    .flow-item {
+      counter-increment: flow;
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255,255,255,.70);
+    }
+
+    .flow-item::before {
+      content: counter(flow);
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 18px;
+      color: #fff;
+      background: linear-gradient(135deg, var(--blue), var(--cyan));
+      font-size: 20px;
+      font-weight: 900;
+    }
+
+    .flow-item h3 {
+      margin: 0 0 6px;
+      font-size: 18px;
+    }
+
+    .flow-item p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .pipeline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 18px;
+      padding: 18px;
+      border: 1px solid rgba(51,102,255,.15);
+      border-radius: 24px;
+      background: linear-gradient(135deg, rgba(51,102,255,.08), rgba(17,166,201,.06));
+    }
+
+    .pipe-node {
+      padding: 10px 13px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid var(--line);
+      box-shadow: 0 8px 20px rgba(36,48,92,.07);
+      font-weight: 750;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .arrow {
+      color: var(--blue);
+      font-weight: 900;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .panel {
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255,255,255,.68);
+    }
+
+    .panel h3 { margin-top: 0; }
+
+    .deep-dive {
+      display: grid;
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .detail-block {
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255,255,255,.70);
+    }
+
+    .detail-block h3 {
+      margin: 0 0 10px;
+      color: #1b2a4b;
+    }
+
+    .detail-block p:last-child { margin-bottom: 0; }
+
+    .example-box {
+      margin-top: 14px;
+      padding: 16px 18px;
+      border-radius: 18px;
+      border: 1px solid rgba(24,166,118,.18);
+      background: linear-gradient(135deg, rgba(24,166,118,.09), rgba(17,166,201,.06));
+    }
+
+    .example-box strong,
+    .prompt-box strong,
+    .warning-box strong {
+      display: block;
+      margin-bottom: 6px;
+      color: #193454;
+    }
+
+    .prompt-box {
+      margin-top: 14px;
+      padding: 16px 18px;
+      border-radius: 18px;
+      border: 1px solid rgba(51,102,255,.18);
+      background: #0f172a;
+      color: #e7edf8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 13px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+    }
+
+    .prompt-box strong { color: #9ed3ff; }
+
+    .warning-box {
+      margin-top: 14px;
+      padding: 16px 18px;
+      border-radius: 18px;
+      border: 1px solid rgba(245,158,11,.24);
+      background: linear-gradient(135deg, rgba(245,158,11,.11), rgba(255,255,255,.70));
+    }
+
+    .case-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .case-card {
+      padding: 18px;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.72);
+    }
+
+    .case-card h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .mini-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 18px 0 8px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(51,102,255,.08);
+      color: #2544ba;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .knowledge-table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      margin-top: 16px;
+      border-radius: 20px;
+      background: rgba(255,255,255,.72);
+      border: 1px solid var(--line);
+    }
+
+    .knowledge-table th,
+    .knowledge-table td {
+      padding: 14px 15px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+    }
+
+    .knowledge-table th {
+      background: rgba(51,102,255,.08);
+      color: #24335a;
+      font-weight: 800;
+    }
+
+    .knowledge-table tr:last-child td { border-bottom: none; }
+
+    .small-note {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .footer {
+      margin-top: 22px;
+      padding: 30px;
+      border-radius: var(--radius-xl);
+      color: #fff;
+      background:
+        radial-gradient(circle at 85% 10%, rgba(255,255,255,.18), transparent 14rem),
+        linear-gradient(135deg, #172033, #273858 55%, #3366ff);
+      box-shadow: var(--shadow);
+    }
+
+    .footer h2 { color: #fff; }
+    .footer p { color: rgba(255,255,255,.82); }
+
+    .backtop {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      display: grid;
+      place-items: center;
+      width: 46px;
+      height: 46px;
+      border-radius: 16px;
+      color: #fff;
+      text-decoration: none;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      box-shadow: 0 16px 36px rgba(51,102,255,.24);
+      z-index: 10;
+    }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc-wrap { position: static; }
+      .toc nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .hero-grid, .concept-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .compare { grid-template-columns: 1fr; }
+      .case-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .shell { width: min(100vw - 24px, var(--max)); }
+      .hero { padding-top: 24px; }
+      .hero-grid, .method-grid, .concept-grid, .two-col, .toc nav { grid-template-columns: 1fr; }
+      .section-head { grid-template-columns: 1fr; }
+      .pipeline { display: grid; }
+      .arrow { display: none; }
+      .backtop { display: none; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      body::before, .toc-wrap, .backtop { display: none; }
+      .layout { display: block; }
+      section.card, .hero-card, .footer { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body id="top">
+  <header class="hero shell">
+    <div class="hero-card">
+      <span class="eyebrow">LLM × 业务落地 × Prompt Engineering</span>
+      <h1>用 LLM 解决业务问题：一份结构化知识总结</h1>
+      <p class="lead">从 CoT、few-shot、JSON 输出，到 evidence、grounding、policy、rubric 与 AutoPE：这不是一份技巧清单，而是一套让模型稳定完成业务任务的工作流。</p>
+      <div class="hero-grid" aria-label="文档概览指标">
+        <div class="metric"><strong>10</strong><span>个知识章节</span></div>
+        <div class="metric"><strong>6</strong><span>个关键概念</span></div>
+        <div class="metric"><strong>1</strong><span>条业务工作流</span></div>
+        <div class="metric"><strong>∞</strong><span>可持续迭代</span></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell layout">
+    <aside class="toc-wrap">
+      <div class="toc">
+        <h2>目录</h2>
+        <nav>
+          <a href="#question"><span class="dot"></span>这份笔记想回答什么</a>
+          <a href="#classic"><span class="dot"></span>传统 PE 方法</a>
+          <a href="#business"><span class="dot"></span>业务里的关键问题</a>
+          <a href="#concepts"><span class="dot"></span>六个关键概念</a>
+          <a href="#workflow"><span class="dot"></span>完整工作流</a>
+          <a href="#vision"><span class="dot"></span>视觉/视频任务</a>
+          <a href="#autope"><span class="dot"></span>AutoPE</a>
+          <a href="#framework"><span class="dot"></span>理解框架</a>
+          <a href="#extend"><span class="dot"></span>后续扩展</a>
+          <a href="#summary"><span class="dot"></span>总结</a>
+        </nav>
+      </div>
+      <div class="note-card">
+        <h2>阅读提示</h2>
+        <p>这版 HTML 对应 <code>llm-business-knowledge-summary.md</code>，更适合浏览、分享和演示。打印时会自动隐藏侧边目录。</p>
+      </div>
+    </aside>
+
+    <main class="content">
+      <section class="card" id="question">
+        <div class="section-head">
+          <div class="num">01</div>
+          <div>
+            <h2>这份笔记想回答什么问题</h2>
+            <p class="muted">LLM 进入真实业务后，问题不再是“能不能生成”，而是“能不能稳定、可控、可复盘”。</p>
+          </div>
+        </div>
+        <ul class="check-list">
+          <li>能不能稳定答对，而不是偶尔答对。</li>
+          <li>能不能减少幻觉、自相矛盾和无依据编造。</li>
+          <li>能不能解释为什么得到这个结果。</li>
+          <li>能不能把规则、知识和证据接进来。</li>
+          <li>能不能被评测、被迭代、被优化。</li>
+        </ul>
+        <div class="quote">Prompt Engineering 在业务场景里，不只是“写一句更好的 prompt”，而是在设计一套让模型有证据地推理、有结构地输出、可复盘地迭代的工作流。</div>
+        <div class="deep-dive">
+          <div class="detail-block">
+            <h3>为什么“业务问题”和“普通问答”不一样？</h3>
+            <p>普通问答里，我们通常只关心答案是否看起来合理；但业务系统里，模型输出会进入真实流程：可能影响审核结果、用户体验、运营策略、风险处置或数据报表。因此，业务场景更关心的是<strong>稳定性、可解释性、可追责性和可迭代性</strong>。</p>
+            <div class="example-box">
+              <strong>例子：视频质量判断</strong>
+              普通问答可以问：“这个视频好不好？”模型给一句“挺好”也能结束。但业务系统需要更细：画质是否清晰、主体是否明确、动作是否完整、是否违规、是否适合推荐、证据来自哪一帧、如果判错应该归因到规则还是视觉理解。
+            </div>
+          </div>
+          <div class="detail-block">
+            <h3>一个更好的目标定义</h3>
+            <p>不要把目标写成“让模型判断 yes/no”，而要写成“让模型基于可检索证据、按业务规则、输出结构化判断，并能解释错误”。这样 prompt 就不再是孤立文本，而是业务系统的一部分。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="classic">
+        <div class="section-head">
+          <div class="num">02</div>
+          <div>
+            <h2>传统 Prompt Engineering 方法仍然重要</h2>
+            <p class="muted">这些是业务实验中的强基线：先把基础能力做稳，再谈复杂系统设计。</p>
+          </div>
+        </div>
+        <div class="method-grid">
+          <article class="method">
+            <h3>Chain-of-Thought（CoT）</h3>
+            <p>让模型显式输出中间推理过程，而不是只给最终答案。适合算术、逻辑、多步判断和需要解释的业务任务。</p>
+            <div class="tag-row"><span class="tag">定位错误</span><span class="tag">规范推理路径</span><span class="tag">高价值决策</span></div>
+            <div class="example-box"><strong>业务例子</strong>审核一条评论是否辱骂：先识别攻击对象，再判断是否包含侮辱词，再判断是否是引用/反讽，最后给风险等级。</div>
+          </article>
+          <article class="method">
+            <h3>Few-shot</h3>
+            <p>给模型几个高质量示例，让模型学会当前任务的输入输出模式。它不只是教答案，更是在教任务边界。</p>
+            <div class="tag-row"><span class="tag">固定格式</span><span class="tag">复杂边界</span><span class="tag">业务示例</span></div>
+            <div class="example-box"><strong>业务例子</strong>“低质视频”边界很难一句话定义，可以给 3 个通过样本、3 个拒绝样本、2 个边界样本，让模型学习业务口径。</div>
+          </article>
+          <article class="method">
+            <h3>Role Prompt</h3>
+            <p>通过设定审核员、客服质检专家、风险策略分析师等角色，让模型进入更稳定的行为模式。</p>
+            <div class="tag-row"><span class="tag">行为稳定</span><span class="tag">任务语境</span><span class="tag">专家视角</span></div>
+            <div class="example-box"><strong>业务例子</strong>“你是一个客服质检专家，请从合规、礼貌、问题解决程度三个维度判断这段客服回复是否达标。”</div>
+          </article>
+          <article class="method">
+            <h3>结构化输出</h3>
+            <p>把输出约束成 JSON 或固定字段，让结果更容易解析、评测和接入下游系统。</p>
+            <div class="tag-row"><span class="tag">label</span><span class="tag">score</span><span class="tag">reason</span><span class="tag">evidence</span></div>
+            <div class="example-box"><strong>业务例子</strong>输出 <code>{label, confidence, reason, evidence_spans, risk_level}</code>，下游可以直接统计、入库、报警或进入人工复审。</div>
+          </article>
+        </div>
+        <div class="quote">注意：CoT 不应简单等同于“加一句 step by step”。标准 CoT 更强调示例中的推理步骤，Zero-shot CoT 才更接近一句触发语。</div>
+        <div class="deep-dive">
+          <div class="detail-block">
+            <h3>CoT 的正确打开方式</h3>
+            <p>CoT 最有价值的地方，不是让模型“说很多话”，而是把任务拆成可检查的中间步骤。业务中更推荐把推理步骤设计成<strong>显式检查项</strong>，而不是无限制地让模型自由发挥。</p>
+            <div class="prompt-box"><strong>示例 Prompt：视频是否适合推荐</strong>请按以下步骤判断：
+1. 描述视频主体和场景；
+2. 判断画质、主体清晰度、动作完整度；
+3. 检查是否存在违规或低质因素；
+4. 按规则给出 recommend / not_recommend；
+5. 输出 JSON：{label, confidence, reason, evidence}。</div>
+          </div>
+          <div class="detail-block">
+            <h3>Few-shot 示例应该怎么选？</h3>
+            <p>不要只选“很典型”的样本，更要选<strong>边界样本</strong>。因为业务 bad case 往往发生在边界处：像违规但其实是新闻报道、像低质但其实是特殊拍摄风格、像辱骂但其实是引用原话。</p>
+            <table class="knowledge-table">
+              <thead><tr><th>样本类型</th><th>作用</th><th>例子</th></tr></thead>
+              <tbody>
+                <tr><td>正例</td><td>告诉模型什么应该通过</td><td>主体清晰、动作完整、无违规的视频</td></tr>
+                <tr><td>反例</td><td>告诉模型什么应该拒绝</td><td>明显搬运、低清、强营销、违规内容</td></tr>
+                <tr><td>边界例</td><td>告诉模型业务口径</td><td>画质一般但信息价值高，是否推荐？</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="business">
+        <div class="section-head">
+          <div class="num">03</div>
+          <div>
+            <h2>业务场景里，比传统 PE 更重要的问题</h2>
+            <p class="muted">真正拉开效果差距的，往往是证据、置信度和错误可定位能力。</p>
+          </div>
+        </div>
+        <div class="compare">
+          <div class="compare-card">
+            <h3>Thinking → Answer</h3>
+            <p>复杂任务中，先组织 reasoning / thinking，再输出 answer，通常更稳定，也更容易暴露错误链路。</p>
+          </div>
+          <div class="compare-card">
+            <h3>logprob 是信号</h3>
+            <p>logprob 可以辅助判断 yes/no、top-1/top-2 差距和模型犹豫程度，但不能直接当真实业务概率。</p>
+          </div>
+          <div class="compare-card">
+            <h3>幻觉不只是推理差</h3>
+            <p>幻觉还和缺少外部知识、没有 grounding、缺少 evidence、不确定性表达不足有关。</p>
+          </div>
+        </div>
+        <div class="quote">降低幻觉不能只靠“让模型多想一步”，更重要的是让模型基于证据回答，而不是凭参数记忆硬猜。</div>
+        <div class="deep-dive">
+          <div class="detail-block">
+            <h3>Thinking 和 Answer 的顺序：为什么会影响结果？</h3>
+            <p>如果模型直接输出 answer，它可能会走捷径：看到几个关键词就下判断。让它先输出 thinking，相当于要求它先整理依据，再形成结论。业务上还可以把 thinking 拆成固定字段，让推理更可控。</p>
+            <div class="example-box"><strong>例子：客服质检</strong>直接问“这个客服回复合格吗？”模型可能只看语气。更好的方式是先判断：是否回答用户问题、是否违反政策、是否遗漏关键信息、是否有不当承诺，最后再给合格/不合格。</div>
+          </div>
+          <div class="detail-block">
+            <h3>logprob：能用在哪里？</h3>
+            <p>logprob 适合做<strong>辅助信号</strong>，尤其适合选择题、二分类、多标签分类这种输出空间明确的任务。比如比较 “yes” 和 “no” 的相对概率，或者观察 top-1 与 top-2 的差距。</p>
+            <div class="warning-box"><strong>注意</strong>logprob 高不代表一定正确。模型可能非常自信地犯错，尤其是在证据缺失、规则模糊或输入分布偏移时。因此上线时最好用验证集做 calibration。</div>
+          </div>
+          <div class="detail-block">
+            <h3>幻觉的三类常见来源</h3>
+            <table class="knowledge-table">
+              <thead><tr><th>来源</th><th>表现</th><th>治理方式</th></tr></thead>
+              <tbody>
+                <tr><td>知识缺失</td><td>模型不知道业务规则，开始编规则</td><td>接入规则库/RAG，要求引用规则 ID</td></tr>
+                <tr><td>证据缺失</td><td>看不到视频帧或文档原文，却给出确定判断</td><td>强制输出 evidence，缺证据时允许 abstain</td></tr>
+                <tr><td>任务边界模糊</td><td>同类样本有时判通过、有时判拒绝</td><td>补 few-shot 边界样本，设计 rubric</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="concepts">
+        <div class="section-head">
+          <div class="num">04</div>
+          <div>
+            <h2>业务任务里的六个关键概念</h2>
+            <p class="muted">这些概念可以组成一条完整的业务推理链路。</p>
+          </div>
+        </div>
+        <div class="concept-grid">
+          <article class="concept"><div class="icon">🖼️</div><h3>Caption</h3><p>把视觉内容转成文字描述，是视觉任务进入 LLM 的第一层语义转换，但不是完整 grounding。</p></article>
+          <article class="concept"><div class="icon">🔎</div><h3>Evidence</h3><p>支撑答案的证据，可以是文档、规则、图片区域、视频帧、OCR、ASR、历史对话等。</p></article>
+          <article class="concept"><div class="icon">⚓</div><h3>Rule Grounding</h3><p>把模型判断锚定到已有规则或标准上，常见方式是规则知识库 + RAG 召回。</p></article>
+          <article class="concept"><div class="icon">🧭</div><h3>Policy</h3><p>系统做判断时遵循的原则、策略或治理要求，例如安全优先、召回优先或风险保守。</p></article>
+          <article class="concept"><div class="icon">📏</div><h3>Rubric</h3><p>结构化评价维度或评分标准，把“好不好”拆成事实性、完整性、相关性、证据质量等。</p></article>
+          <article class="concept"><div class="icon">✅</div><h3>Answer</h3><p>最终输出不应孤立存在，理想情况下应包含 confidence、evidence、reason 和 rule reference。</p></article>
+        </div>
+        <div class="deep-dive">
+          <div class="detail-block">
+            <h3>Caption：不是“描述一下图片”这么简单</h3>
+            <p>Caption 的作用是把视觉内容转成语言空间，让 LLM 可以继续推理。但业务 caption 不能只写“画面里有一个人”，而要服务于后续判断。不同任务需要不同 caption。</p>
+            <table class="knowledge-table">
+              <thead><tr><th>任务</th><th>需要的 caption 信息</th><th>例子</th></tr></thead>
+              <tbody>
+                <tr><td>视频质量</td><td>主体、清晰度、动作完整度、镜头稳定性</td><td>“主体为一只猫，画面清晰，动作从跳跃到落地完整。”</td></tr>
+                <tr><td>内容安全</td><td>人物行为、敏感物、文字、危险动作</td><td>“画面出现疑似危险驾驶动作，车内有未系安全带儿童。”</td></tr>
+                <tr><td>商品理解</td><td>商品类别、品牌、可见属性、使用场景</td><td>“画面展示黑色运动鞋，鞋侧有白色 logo，场景为户外跑步。”</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="detail-block">
+            <h3>Evidence：业务判断的“锚点”</h3>
+            <p>Evidence 的核心是让答案可追溯。一个好答案不只是说“违规”，还要说明依据来自哪里：哪条规则、哪段文本、哪一帧、哪个 ASR 片段。</p>
+            <div class="prompt-box"><strong>输出示例</strong>{
+  "label": "not_recommend",
+  "confidence": 0.82,
+  "reason": "视频主体不清晰且动作不完整",
+  "evidence": [
+    {"type": "frame", "time": "00:03", "desc": "主体被遮挡"},
+    {"type": "rule", "id": "quality_03", "desc": "主体持续不可见的视频不推荐"}
+  ]
+}</div>
+          </div>
+          <div class="detail-block">
+            <h3>Rule Grounding：让模型不要自由发挥规则</h3>
+            <p>业务规则经常很细，而且会变化。如果把规则全写死在 prompt 里，维护成本高，也容易过期。更好的方式是把规则做成知识库，按输入召回相关规则，再让模型基于这些规则判断。</p>
+            <div class="example-box"><strong>例子：审核任务</strong>用户上传视频后，系统先召回“低质画面规则”“危险动作规则”“未成年人保护规则”，模型只能基于召回规则输出判定，并必须引用规则编号。</div>
+          </div>
+          <div class="detail-block">
+            <h3>Policy：比规则更高一层的取舍</h3>
+            <p>Rule 解决“具体怎么判”，Policy 解决“发生冲突时优先什么”。例如一个视频画质一般但有公共价值，是应该推荐还是降权？这不是单条规则能完全解决的，需要 policy 定义策略倾向。</p>
+            <div class="example-box"><strong>例子</strong>内容安全场景中，policy 可能要求“高风险宁可误杀，不可漏放”；推荐场景中，policy 可能要求“低置信度样本进入人工复审，不直接拒绝”。</div>
+          </div>
+          <div class="detail-block">
+            <h3>Rubric：把“好不好”拆成可打分维度</h3>
+            <p>Rubric 适合用来评测复杂输出。它不是一条规则，而是一套评价维度。比如评价一个总结，不要只问“总结好吗”，而是拆成事实准确性、覆盖完整性、结构清晰度、引用质量。</p>
+            <table class="knowledge-table">
+              <thead><tr><th>维度</th><th>评分标准</th><th>坏例子</th></tr></thead>
+              <tbody>
+                <tr><td>事实性</td><td>是否与原文/证据一致</td><td>总结里编造了用户没有说过的需求</td></tr>
+                <tr><td>完整性</td><td>是否覆盖关键点</td><td>漏掉了核心投诉原因</td></tr>
+                <tr><td>可执行性</td><td>是否给出可落地建议</td><td>只说“需要优化”，没有说明优化什么</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="detail-block">
+            <h3>Answer：最终答案应该是一个“结果包”</h3>
+            <p>业务系统不要只拿自然语言答案，最好拿一个结构化结果包。这样才能做统计、阈值、告警、人工复审和 bad case 分析。</p>
+            <div class="prompt-box"><strong>推荐输出结构</strong>{
+  "answer": "yes / no / review",
+  "confidence": 0.0,
+  "risk_level": "low / medium / high",
+  "reason": "一句话解释",
+  "evidence": [],
+  "rule_refs": [],
+  "need_human_review": true
+}</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="workflow">
+        <div class="section-head">
+          <div class="num">05</div>
+          <div>
+            <h2>从业务角度看，一条更完整的 LLM 工作流</h2>
+            <p class="muted">把概念串起来，就得到一个更成熟、可复盘、可迭代的业务流程。</p>
+          </div>
+        </div>
+        <div class="flow">
+          <div class="flow-item"><div><h3>输入理解</h3><p>文本任务解析问题、目标和上下文；多模态任务先做 caption / OCR / ASR / detection / parsing。</p></div></div>
+          <div class="flow-item"><div><h3>证据收集</h3><p>检索相关文档、规则、历史对话，或提取视觉关键帧与对象信息。</p></div></div>
+          <div class="flow-item"><div><h3>Grounding</h3><p>把模型推理锚定到 evidence 和 rule 上，限制模型脱离上下文乱答。</p></div></div>
+          <div class="flow-item"><div><h3>Reasoning</h3><p>逐步推理、按预设步骤分析、多阶段判断。</p></div></div>
+          <div class="flow-item"><div><h3>Output</h3><p>输出答案、置信度、证据、结构化字段。</p></div></div>
+          <div class="flow-item"><div><h3>Evaluation</h3><p>用 rubric 做评估，分析错误类型，回看 evidence、prompt、规则或检索是否出问题。</p></div></div>
+        </div>
+        <div class="deep-dive">
+          <div class="detail-block">
+            <h3>端到端直接回答 vs 分阶段工作流</h3>
+            <p>直接问模型“这个视频是否推荐？”实现快，但出了错很难定位。分阶段工作流虽然复杂，但可以知道错误发生在哪：caption 错了、规则召回错了、reasoning 错了，还是 rubric 设计错了。</p>
+            <table class="knowledge-table">
+              <thead><tr><th>方式</th><th>优点</th><th>缺点</th><th>适合场景</th></tr></thead>
+              <tbody>
+                <tr><td>端到端回答</td><td>简单、快、成本低</td><td>不可控、难排错</td><td>低风险、简单分类</td></tr>
+                <tr><td>分阶段工作流</td><td>可解释、可定位、可迭代</td><td>链路长、成本高</td><td>高风险、复杂业务判断</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="detail-block">
+            <h3>一个完整业务案例：视频是否推荐</h3>
+            <div class="case-grid">
+              <div class="case-card"><h3>输入</h3><p>视频帧、标题、ASR、OCR、作者历史质量分。</p></div>
+              <div class="case-card"><h3>证据</h3><p>关键帧 caption、低质规则、违规规则、相似 bad case。</p></div>
+              <div class="case-card"><h3>推理</h3><p>先判断主体是否清晰，再判断内容是否完整，再判断是否触犯规则。</p></div>
+              <div class="case-card"><h3>输出</h3><p>recommend / not_recommend / human_review，并附 evidence 和 rule_refs。</p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="vision">
+        <div class="section-head">
+          <div class="num">06</div>
+          <div>
+            <h2>为什么复杂视觉/视频任务更难</h2>
+            <p class="muted">图片主体清晰时可以靠 CLIP 聚类或召回；复杂视频任务则需要时间维度和多证据融合。</p>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="panel">
+            <h3>难点</h3>
+            <ul class="plain-list">
+              <li>视频类型判断需要长时序理解。</li>
+              <li>动作理解依赖主体、动作、对象和上下文。</li>
+              <li>多主体交互需要跨帧追踪与关系判断。</li>
+              <li>复杂事件识别需要中间推理链。</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>解决方向</h3>
+            <ul class="plain-list">
+              <li>不要只依赖粗粒度 caption。</li>
+              <li>补充更细粒度的 evidence。</li>
+              <li>显式设计 reasoning 过程。</li>
+              <li>增强 grounding 机制和错误回溯。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="deep-dive">
+          <div class="detail-block">
+            <h3>为什么 CLIP 聚类对简单图片有效，但对复杂视频不够？</h3>
+            <p>CLIP 这类模型擅长把图像和文本映射到同一语义空间，适合做相似图片召回、主体类别聚类、粗粒度内容分类。但视频任务有时间顺序：动作开始、持续、结束，主体关系也会变化。单帧相似不代表视频语义相同。</p>
+            <div class="example-box"><strong>例子</strong>两段视频都出现“人拿刀”。一段是厨房切菜，一段是危险威胁。单帧相似，但业务判断完全不同，需要动作、场景、语音、上下文一起判断。</div>
+          </div>
+          <div class="detail-block">
+            <h3>视频任务推荐的分层理解</h3>
+            <table class="knowledge-table">
+              <thead><tr><th>层级</th><th>要理解什么</th><th>例子</th></tr></thead>
+              <tbody>
+                <tr><td>帧级</td><td>每一帧有什么对象/文字/人物</td><td>第 3 秒出现商品包装，第 8 秒出现价格文字</td></tr>
+                <tr><td>片段级</td><td>一段时间内发生什么动作</td><td>人物从拿起工具到完成操作</td></tr>
+                <tr><td>全局级</td><td>视频整体主题、意图和质量</td><td>这是教程、广告、搬运、恶搞还是风险内容</td></tr>
+                <tr><td>规则级</td><td>是否命中业务规则</td><td>是否过度营销、危险行为、低质画面</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="autope">
+        <div class="section-head">
+          <div class="num">07</div>
+          <div>
+            <h2>自动化 Prompt Engineering（AutoPE）为什么重要</h2>
+            <p class="muted">业务复杂后，prompt 不能一直靠人工试错；优化过程本身也需要工程化。</p>
+          </div>
+        </div>
+        <ul class="check-list">
+          <li>自动生成候选 prompt。</li>
+          <li>根据错误样本反推 prompt 改写方向。</li>
+          <li>基于评测结果保留更优 prompt。</li>
+          <li>对 prompt 做版本管理。</li>
+        </ul>
+        <div class="quote">AutoPE 的价值在于提高试验效率、减少人工反复试错，并让 prompt 优化可以规模化。</div>
+        <div class="deep-dive">
+          <div class="detail-block">
+            <h3>AutoPE 不是让模型随便改 prompt</h3>
+            <p>AutoPE 的关键是有数据、有评测、有错误反馈。否则模型只是生成一堆看起来更长、更复杂的 prompt，并不一定更好。</p>
+            <div class="prompt-box"><strong>一个 AutoPE 迭代流程</strong>1. 准备验证集：包含正例、反例、边界例；
+2. 用当前 prompt 跑一遍，收集 bad case；
+3. 让模型总结错误模式；
+4. 生成 3-5 个 prompt 改写版本；
+5. 在验证集上比较 precision / recall / consistency；
+6. 保留最优版本并记录变更原因。</div>
+          </div>
+          <div class="detail-block">
+            <h3>错误样本如何反推 prompt 修改？</h3>
+            <table class="knowledge-table">
+              <thead><tr><th>错误现象</th><th>可能原因</th><th>prompt 修改方向</th></tr></thead>
+              <tbody>
+                <tr><td>把边界样本判得太严</td><td>规则过度保守</td><td>增加豁免条件和边界 few-shot</td></tr>
+                <tr><td>理由正确但标签错误</td><td>最终决策规则不清晰</td><td>明确 label 决策优先级</td></tr>
+                <tr><td>引用了不存在的规则</td><td>没有约束证据来源</td><td>要求 rule_refs 必须来自召回列表</td></tr>
+                <tr><td>输出格式不稳定</td><td>结构约束弱</td><td>给 JSON schema 和反例说明</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="framework">
+        <div class="section-head">
+          <div class="num">08</div>
+          <div>
+            <h2>一个更实用的理解框架</h2>
+            <p class="muted">Prompt Engineering 的重点正在从“怎么让模型回答”，转向“怎么让模型基于证据、规则和评价体系稳定完成业务任务”。</p>
+          </div>
+        </div>
+        <div class="pipeline" aria-label="LLM 业务链路">
+          <span class="pipe-node">输入</span><span class="arrow">→</span>
+          <span class="pipe-node">caption / parsing</span><span class="arrow">→</span>
+          <span class="pipe-node">evidence</span><span class="arrow">→</span>
+          <span class="pipe-node">rule grounding / policy</span><span class="arrow">→</span>
+          <span class="pipe-node">reasoning</span><span class="arrow">→</span>
+          <span class="pipe-node">answer</span><span class="arrow">→</span>
+          <span class="pipe-node">rubric evaluation</span><span class="arrow">→</span>
+          <span class="pipe-node">prompt iteration</span>
+        </div>
+        <div class="quote">这条链路越完整，业务效果通常越稳定。</div>
+        <div class="deep-dive">
+          <div class="detail-block">
+            <h3>如何判断你的方案是否成熟？</h3>
+            <ul class="check-list">
+              <li>每个答案是否都能追溯到 evidence？</li>
+              <li>模型不知道时，是否允许输出“不确定/需要人工复审”？</li>
+              <li>规则变化时，是否不用大改 prompt？</li>
+              <li>bad case 是否能归因到 caption、retrieval、reasoning、rubric 中的某一环？</li>
+              <li>是否有验证集和指标，而不是只凭主观感觉调 prompt？</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="extend">
+        <div class="section-head">
+          <div class="num">09</div>
+          <div>
+            <h2>这份笔记可以继续往哪些方向扩展</h2>
+            <p class="muted">这份总结可以继续拆成几篇专题文章或内部分享。</p>
+          </div>
+        </div>
+        <div class="method-grid">
+          <article class="method"><h3>业务落地方法论</h3><p>什么场景适合 CoT、few-shot、grounding、confidence / calibration。</p></article>
+          <article class="method"><h3>评测方法论</h3><p>如何设计 rubric、bad case 分类体系和 error analysis 流程。</p></article>
+          <article class="method"><h3>多模态任务方法论</h3><p>caption 如何设计、evidence 如何抽取、视频任务怎么做多阶段推理。</p></article>
+          <article class="method"><h3>迭代方法论</h3><p>prompt 如何版本化、如何做 AutoPE、如何建立实验闭环。</p></article>
+        </div>
+        <div class="deep-dive">
+          <div class="detail-block">
+            <h3>建议下一步怎么写</h3>
+            <p>如果这篇文档要继续扩成内部分享，建议增加两类内容：一是论文 evidence，用来支撑 CoT、RAG、calibration、rubric 等方法；二是真实业务 bad case，用来说明为什么需要这些方法。</p>
+            <div class="example-box"><strong>建议结构</strong>先讲一个业务 bad case → 说明传统 prompt 为什么不够 → 引入 evidence / grounding / rubric → 给出改造后的流程 → 展示效果指标。</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="footer" id="summary">
+        <h2>总结</h2>
+        <p>最开始我们以为 Prompt Engineering 是一些技巧：CoT、few-shot、role prompt、JSON 输出。但当任务进入业务场景后，真正关键的是模型是否有证据、是否能减少幻觉、是否能遵守规则、是否能被结构化评测，以及是否能根据 bad case 持续迭代。</p>
+        <p><strong>LLM 解决业务问题，不只是 prompt 的问题，而是 evidence、grounding、policy、rubric 和迭代机制共同组成的问题。</strong></p>
+      </section>
+    </main>
+  </div>
+
+  <a class="backtop" href="#top" aria-label="回到顶部">↑</a>
+</body>
+</html>

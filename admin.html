@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Note Atlas Admin</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c0e13;
+      --panel: rgba(18, 22, 31, 0.92);
+      --line: rgba(255,255,255,.08);
+      --text: #f4f1ea;
+      --muted: #b5b0a6;
+      --accent: #e7b86a;
+      --accent-2: #87d4c7;
+      --danger: #ff8e7a;
+      --radius: 22px;
+      --shadow: 0 32px 90px rgba(0,0,0,.42);
+      --max: 1180px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 0%, rgba(231,184,106,.16), transparent 24rem),
+        radial-gradient(circle at 88% 10%, rgba(135,212,199,.12), transparent 24rem),
+        linear-gradient(180deg, #0a0c12, #121621);
+    }
+    a { color: inherit; text-decoration: none; }
+    .shell {
+      width: min(var(--max), calc(100vw - 24px));
+      margin: 0 auto;
+      padding: 22px 0 56px;
+    }
+    .hero,
+    .panel,
+    .form-card,
+    .result-card,
+    .table-card {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.015));
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+    .hero {
+      padding: 28px;
+      margin-bottom: 18px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(231,184,106,.22);
+      color: var(--accent);
+      background: rgba(231,184,106,.08);
+      text-transform: uppercase;
+      letter-spacing: .16em;
+      font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    h1 {
+      margin: 18px 0 10px;
+      font-size: clamp(34px, 6vw, 62px);
+      line-height: .96;
+      letter-spacing: -.04em;
+    }
+    .copy {
+      color: var(--muted);
+      max-width: 820px;
+      line-height: 1.8;
+      font-size: 16px;
+    }
+    .hero-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+    .button,
+    .ghost-button,
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 12px 16px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .06em;
+    }
+    .button, button.primary {
+      color: #1a1307;
+      background: linear-gradient(135deg, #e7b86a, #f6d8a5);
+    }
+    .ghost-button, button.secondary {
+      color: var(--text);
+      background: rgba(255,255,255,.02);
+      border-color: var(--line);
+    }
+    button.danger {
+      color: #fff;
+      background: linear-gradient(135deg, #e35e46, #ff8d78);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 18px;
+    }
+    .panel,
+    .form-card,
+    .result-card,
+    .table-card {
+      padding: 20px;
+    }
+    .panel {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+      height: fit-content;
+      position: sticky;
+      top: 16px;
+    }
+    .panel h2,
+    .form-card h2,
+    .table-card h2,
+    .result-card h2 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      line-height: 1.1;
+    }
+    .hint,
+    .muted {
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 14px;
+    }
+    .field,
+    .checkbox-row {
+      display: grid;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .field label,
+    .checkbox-row label {
+      color: var(--muted);
+      font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    input,
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255,255,255,.03);
+      color: var(--text);
+      padding: 14px 14px;
+      font: inherit;
+      outline: none;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .checkbox-row {
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      gap: 10px;
+    }
+    .checkbox-row input {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .status {
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(135,212,199,.08);
+      color: var(--text);
+      line-height: 1.8;
+    }
+    .status.error {
+      background: rgba(227,94,70,.1);
+      border-color: rgba(227,94,70,.22);
+    }
+    .stack {
+      display: grid;
+      gap: 18px;
+    }
+    pre {
+      margin: 0;
+      padding: 16px;
+      border-radius: 16px;
+      background: #0b0f14;
+      border: 1px solid rgba(255,255,255,.06);
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #dbe8f0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 8px;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; letter-spacing: .12em; }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 12px;
+    }
+    .toolbar input { max-width: 240px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.06);
+      color: var(--muted);
+      font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .row-title { font-weight: 600; }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .panel { position: static; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="hero">
+      <div class="eyebrow">LLM Note Atlas · Admin Console</div>
+      <h1>直接在网页里新增、编辑、删除你的笔记目录。</h1>
+      <p class="copy">
+        这个后台表单直接调用 <code>/api/admin/notes</code>，写回 Vercel Edge Config。你只需要输入管理密钥，就可以完成在线维护，不必手写 curl。
+      </p>
+      <div class="hero-actions">
+        <a class="button" href="/" target="_blank" rel="noreferrer">返回导航首页</a>
+        <a class="ghost-button" href="/api-usage.html" target="_blank" rel="noreferrer">查看接口说明</a>
+      </div>
+    </section>
+
+    <section class="layout">
+      <aside class="panel">
+        <h2>连接信息</h2>
+        <p class="hint">输入管理密钥后可执行新增、更新和删除。密钥只会保存在当前浏览器 Local Storage。</p>
+        <div class="field">
+          <label for="admin-key">Admin API Key</label>
+          <input id="admin-key" type="password" placeholder="输入 x-admin-key" autocomplete="off" />
+        </div>
+        <div class="actions">
+          <button class="primary" id="save-key-btn" type="button">保存密钥</button>
+          <button class="secondary" id="clear-key-btn" type="button">清空密钥</button>
+        </div>
+        <div class="status" id="health-box">正在检查 API 健康状态…</div>
+        <div>
+          <span class="badge" id="summary-badge">notes: --</span>
+        </div>
+      </aside>
+
+      <div class="stack">
+        <section class="form-card">
+          <h2>笔记操作表单</h2>
+          <p class="muted">新增与更新共用一套表单；删除只读取 <code>id</code>。</p>
+          <div class="grid-2">
+            <div class="field"><label for="note-id">ID *</label><input id="note-id" placeholder="例如：my-note-id" /></div>
+            <div class="field"><label for="note-slug">Slug</label><input id="note-slug" placeholder="默认与 ID 相同" /></div>
+          </div>
+          <div class="field"><label for="note-title">Title</label><input id="note-title" placeholder="笔记标题" /></div>
+          <div class="field"><label for="note-url">URL</label><input id="note-url" placeholder="https://your-note.vercel.app" /></div>
+          <div class="field"><label for="note-description">Description</label><textarea id="note-description" placeholder="一句话描述这个笔记的内容"></textarea></div>
+          <div class="grid-2">
+            <div class="field"><label for="note-group">Group</label><input id="note-group" placeholder="例如：评测 / 工具" /></div>
+            <div class="field"><label for="note-source">Source</label><input id="note-source" placeholder="例如：llm-note / manual-api" /></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label for="note-tags">Tags</label><input id="note-tags" placeholder="逗号分隔，例如：中文, Agent, API" /></div>
+            <div class="field"><label for="note-updated-at">Updated At</label><input id="note-updated-at" placeholder="YYYY-MM-DD，可留空" /></div>
+          </div>
+          <div class="checkbox-row">
+            <input id="note-featured" type="checkbox" />
+            <label for="note-featured">Featured</label>
+          </div>
+          <div class="actions">
+            <button class="primary" id="create-btn" type="button">新增</button>
+            <button class="secondary" id="update-btn" type="button">更新</button>
+            <button class="danger" id="delete-btn" type="button">删除</button>
+            <button class="secondary" id="load-btn" type="button">按 ID / Slug 回填</button>
+            <button class="secondary" id="reset-btn" type="button">清空表单</button>
+          </div>
+        </section>
+
+        <section class="result-card">
+          <h2>请求结果</h2>
+          <pre id="result-box">等待操作…</pre>
+        </section>
+
+        <section class="table-card">
+          <h2>当前目录预览</h2>
+          <div class="toolbar">
+            <input id="table-search" placeholder="按标题 / 标签 / 分组搜索当前目录" />
+            <button class="secondary" id="refresh-btn" type="button">刷新目录</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Group</th>
+                <th>Source</th>
+                <th>Updated</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'llm-note-admin-key';
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      adminKey: $('admin-key'),
+      healthBox: $('health-box'),
+      resultBox: $('result-box'),
+      summaryBadge: $('summary-badge'),
+      tableBody: $('table-body'),
+      tableSearch: $('table-search'),
+      noteId: $('note-id'),
+      noteSlug: $('note-slug'),
+      noteTitle: $('note-title'),
+      noteUrl: $('note-url'),
+      noteDescription: $('note-description'),
+      noteGroup: $('note-group'),
+      noteSource: $('note-source'),
+      noteTags: $('note-tags'),
+      noteUpdatedAt: $('note-updated-at'),
+      noteFeatured: $('note-featured'),
+    };
+
+    let catalog = [];
+
+    function setResult(payload, isError = false) {
+      els.resultBox.textContent = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
+      els.resultBox.parentElement.classList.toggle('error', isError);
+    }
+
+    function currentAdminKey() {
+      return els.adminKey.value.trim();
+    }
+
+    function getPayload() {
+      return {
+        id: els.noteId.value.trim(),
+        slug: els.noteSlug.value.trim(),
+        title: els.noteTitle.value.trim(),
+        url: els.noteUrl.value.trim(),
+        description: els.noteDescription.value.trim(),
+        group: els.noteGroup.value.trim(),
+        source: els.noteSource.value.trim(),
+        tags: els.noteTags.value.split(',').map((item) => item.trim()).filter(Boolean),
+        updatedAt: els.noteUpdatedAt.value.trim(),
+        featured: els.noteFeatured.checked,
+      };
+    }
+
+    function fillForm(note = {}) {
+      els.noteId.value = note.id || '';
+      els.noteSlug.value = note.slug || '';
+      els.noteTitle.value = note.title || '';
+      els.noteUrl.value = note.url || '';
+      els.noteDescription.value = note.description || '';
+      els.noteGroup.value = note.group || '';
+      els.noteSource.value = note.source || '';
+      els.noteTags.value = Array.isArray(note.tags) ? note.tags.join(', ') : '';
+      els.noteUpdatedAt.value = note.updatedAt || '';
+      els.noteFeatured.checked = Boolean(note.featured);
+    }
+
+    function resetForm() {
+      fillForm({});
+    }
+
+    async function fetchJson(url, options = {}) {
+      const response = await fetch(url, options);
+      const json = await response.json();
+      if (!response.ok || json.ok === false) {
+        throw new Error(json.error || `Request failed: ${response.status}`);
+      }
+      return json;
+    }
+
+    async function refreshHealth() {
+      try {
+        const json = await fetchJson('/api/health');
+        els.healthBox.classList.remove('error');
+        els.healthBox.innerHTML = `
+          <strong>Storage:</strong> ${json.data.storage}<br />
+          <strong>Can Write:</strong> ${json.data.canWrite}<br />
+          <strong>API Version:</strong> ${json.data.apiVersion}
+        `;
+      } catch (error) {
+        els.healthBox.classList.add('error');
+        els.healthBox.textContent = error.message;
+      }
+    }
+
+    function renderTable() {
+      const q = els.tableSearch.value.trim().toLowerCase();
+      const filtered = catalog.filter((note) => {
+        if (!q) return true;
+        return [note.title, note.description, note.group, note.source, ...(note.tags || [])]
+          .join(' ')
+          .toLowerCase()
+          .includes(q);
+      });
+
+      els.summaryBadge.textContent = `notes: ${filtered.length} / ${catalog.length}`;
+      els.tableBody.innerHTML = filtered.map((note) => `
+        <tr>
+          <td><div class="row-title">${note.title}</div><div class="muted">${note.id}</div></td>
+          <td>${note.group}</td>
+          <td>${note.source}</td>
+          <td>${note.updatedAt || ''}</td>
+          <td><button class="secondary" data-load-id="${note.id}">载入</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" class="muted">暂无数据</td></tr>';
+
+      document.querySelectorAll('[data-load-id]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const found = catalog.find((item) => item.id === button.dataset.loadId);
+          fillForm(found || {});
+          setResult(found || '未找到记录');
+        });
+      });
+    }
+
+    async function refreshCatalog() {
+      const json = await fetchJson('/api/catalog');
+      catalog = json.data.notes || [];
+      renderTable();
+      return json;
+    }
+
+    async function adminRequest(method, payload) {
+      const key = currentAdminKey();
+      if (!key) throw new Error('请先输入并保存 Admin API Key');
+      const json = await fetchJson('/api/admin/notes', {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-key': key,
+        },
+        body: JSON.stringify(payload),
+      });
+      await refreshCatalog();
+      await refreshHealth();
+      return json;
+    }
+
+    async function loadByIdOrSlug() {
+      const id = els.noteId.value.trim();
+      const slug = els.noteSlug.value.trim();
+      const query = slug ? `slug=${encodeURIComponent(slug)}` : id ? `q=${encodeURIComponent(id)}` : '';
+      if (!query) throw new Error('请先输入 id 或 slug');
+      const json = await fetchJson(`/api/notes?${query}`);
+      const found = (json.data || []).find((item) => item.id === id || item.slug === slug) || json.data?.[0];
+      if (!found) throw new Error('没有找到对应笔记');
+      fillForm(found);
+      setResult(found);
+    }
+
+    $('save-key-btn').addEventListener('click', () => {
+      localStorage.setItem(STORAGE_KEY, currentAdminKey());
+      setResult('Admin API Key 已保存到当前浏览器 Local Storage');
+    });
+
+    $('clear-key-btn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      els.adminKey.value = '';
+      setResult('Admin API Key 已清空');
+    });
+
+    $('create-btn').addEventListener('click', async () => {
+      try { setResult(await adminRequest('POST', getPayload())); } catch (error) { setResult(error.message, true); }
+    });
+    $('update-btn').addEventListener('click', async () => {
+      try { setResult(await adminRequest('PATCH', getPayload())); } catch (error) { setResult(error.message, true); }
+    });
+    $('delete-btn').addEventListener('click', async () => {
+      try { setResult(await adminRequest('DELETE', { id: els.noteId.value.trim() })); resetForm(); } catch (error) { setResult(error.message, true); }
+    });
+    $('load-btn').addEventListener('click', async () => {
+      try { await loadByIdOrSlug(); } catch (error) { setResult(error.message, true); }
+    });
+    $('reset-btn').addEventListener('click', () => {
+      resetForm();
+      setResult('表单已清空');
+    });
+    $('refresh-btn').addEventListener('click', async () => {
+      try { const json = await refreshCatalog(); setResult(json); } catch (error) { setResult(error.message, true); }
+    });
+    els.tableSearch.addEventListener('input', renderTable);
+
+    async function boot() {
+      const savedKey = localStorage.getItem(STORAGE_KEY);
+      if (savedKey) els.adminKey.value = savedKey;
+      try {
+        await Promise.all([refreshCatalog(), refreshHealth()]);
+        setResult('管理面板已就绪，可执行新增 / 更新 / 删除测试。');
+      } catch (error) {
+        setResult(error.message, true);
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>
